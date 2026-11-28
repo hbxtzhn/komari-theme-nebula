@@ -1,0 +1,85 @@
+{
+  "name": { "zh-CN": "Nebula 星云", "en": "Nebula" },
+  "short": "nebula",
+  "description": {
+    "zh-CN": "精简卡片 + 全球节点地图 + 数据总览的 Komari 主题",
+    "en": "Compact node cards, a global node map and a data overview for Komari"
+  },
+  "version": "0.1.0",
+  "author": "HBxtzhn",
+  "url": "https://github.com/komari-monitor/komari",
+  "preview": "preview.png",
+  "configuration": {
+    "type": "managed",
+    "icon": "/themes/nebula/dist/favicon.svg",
+    "name": { "zh-CN": "Nebula 主题设置", "en": "Nebula Settings" },
+    "data": [
+      { "type": "title", "name": { "zh-CN": "外观", "en": "Appearance" } },
+      {
+        "key": "accent",
+        "name": { "zh-CN": "主题色", "en": "Accent color" },
+        "type": "select",
+        "options": "Blue,Teal,Violet,Emerald,Amber,Rose",
+        "default": "Blue"
+      },
+      {
+        "key": "default_appearance",
+        "name": { "zh-CN": "默认明暗模式", "en": "Default appearance" },
+        "type": "select",
+        "options": "system,light,dark",
+        "default": "system",
+        "help": { "zh-CN": "访客手动切换后以访客选择为准", "en": "A visitor's own choice takes precedence" }
+      },
+      {
+        "key": "default_view",
+        "name": { "zh-CN": "默认节点视图", "en": "Default node view" },
+        "type": "select",
+        "options": "grid,list",
+        "default": "grid"
+      },
+      {
+        "key": "flag_source",
+        "name": { "zh-CN": "国旗来源", "en": "Flag source" },
+        "type": "select",
+        "options": "cdn,emoji",
+        "default": "cdn",
+        "help": { "zh-CN": "cdn 使用 flagcdn.com 图片；emoji 在 Windows 上可能显示为字母", "en": "cdn loads images from flagcdn.com; emoji may render as letters on Windows" }
+      },
+      { "key": "show_overview", "name": { "zh-CN": "显示数据总览", "en": "Show overview" }, "type": "switch", "default": true },
+      { "key": "show_map", "name": { "zh-CN": "显示全球节点地图", "en": "Show world map" }, "type": "switch", "default": true },
+      { "key": "show_price", "name": { "zh-CN": "显示价格与到期", "en": "Show price & expiry" }, "type": "switch", "default": true },
+      { "key": "show_ping", "name": { "zh-CN": "卡片显示延迟与丢包", "en": "Show latency & loss on cards" }, "type": "switch", "default": true },
+
+      { "type": "title", "name": { "zh-CN": "资产", "en": "Billing" } },
+      {
+        "key": "base_currency",
+        "name": { "zh-CN": "汇总货币", "en": "Summary currency" },
+        "type": "select",
+        "options": "CNY,USD,EUR,HKD,JPY,GBP",
+        "default": "CNY"
+      },
+      {
+        "key": "exchange_rates",
+        "name": { "zh-CN": "汇率（1 单位 = 多少 CNY）", "en": "Exchange rates (1 unit = ? CNY)" },
+        "type": "string",
+        "default": "USD=7.10,EUR=7.70,GBP=9.00,HKD=0.91,JPY=0.047,TWD=0.22,SGD=5.30,CAD=5.10,AUD=4.60,KRW=0.0051,RUB=0.08",
+        "help": { "zh-CN": "用于把不同货币的节点价格折算后汇总，格式 USD=7.1,EUR=7.7", "en": "Used to sum prices in different currencies" }
+      },
+
+      { "type": "title", "name": { "zh-CN": "延迟", "en": "Latency" } },
+      {
+        "key": "ping_tasks",
+        "name": { "zh-CN": "卡片使用的 Ping 任务", "en": "Ping tasks used on cards" },
+        "type": "pingtasks",
+        "default": "[]",
+        "help": { "zh-CN": "留空则使用该节点的全部任务", "en": "Empty = all tasks of the node" }
+      },
+      { "key": "ping_hours", "name": { "zh-CN": "延迟统计时长（小时）", "en": "Latency window (hours)" }, "type": "number", "default": 1 },
+      { "key": "latency_warn", "name": { "zh-CN": "高延迟阈值（ms）", "en": "High latency threshold (ms)" }, "type": "number", "default": 150 },
+
+      { "type": "title", "name": { "zh-CN": "其他", "en": "Misc" } },
+      { "key": "subtitle", "name": { "zh-CN": "站点副标题", "en": "Subtitle" }, "type": "string", "default": "" },
+      { "key": "footer_html", "name": { "zh-CN": "页脚附加内容", "en": "Extra footer content" }, "type": "richtext", "default": "" }
+    ]
+  }
+}

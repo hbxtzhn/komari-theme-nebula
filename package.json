@@ -1,0 +1,29 @@
+{
+  "name": "komari-theme-nebula",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Komari 监控主题：精简节点卡片 + 全球节点地图 + 数据总览",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "gen:dots": "node scripts/gen-dots.mjs",
+    "package": "npm run build && node scripts/pack.mjs"
+  },
+  "author": "HBxtzhn",
+  "license": "MIT",
+  "dependencies": {
+    "preact": "^10.29.8"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/d3-geo": "^3.1.1",
+    "@types/topojson-client": "^3.1.5",
+    "d3-geo": "^3.1.2",
+    "topojson-client": "^3.1.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "world-atlas": "^2.0.2"
+  }
+}
