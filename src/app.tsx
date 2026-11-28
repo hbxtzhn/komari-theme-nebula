@@ -226,8 +226,13 @@ export function App({ src }: { src: DataSource }) {
         detail
       ) : (
         <>
+          {/* 没有需要关注的节点：右侧面板隐藏、地图铺满；没开地图时整块不显示 */}
+          {(settings.show_map || alerts.length > 0) && (
           <section class={`panel hero ${settings.show_map ? "" : "no-map"}`}>
-            {settings.show_map && <WorldMap nodes={nodes} live={live} online={online} ping={ping} region={region} hubId={pinned[0]} onRegion={setRegion} />}
+            {settings.show_map && (
+              <WorldMap nodes={nodes} live={live} online={online} ping={ping} region={region} hubId={pinned[0]} allGood={alerts.length === 0} onRegion={setRegion} />
+            )}
+            {alerts.length > 0 && (
             <HealthPanel
               nodes={nodes}
               online={online}
@@ -240,7 +245,9 @@ export function App({ src }: { src: DataSource }) {
                 document.querySelector('[data-nebula="toolbar"]')?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
             />
+            )}
           </section>
+          )}
           {settings.show_overview && <KpiStrip nodes={nodes} live={live} online={online} settings={settings} />}
 
           <nav class="toolbar" data-nebula="toolbar">

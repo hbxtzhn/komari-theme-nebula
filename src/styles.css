@@ -342,6 +342,23 @@ h1, h2, h3, h4, p { margin: 0; }
 .map-tip-row .val { color: var(--muted); font-family: var(--mono); font-size: 11px; }
 .map-tip-more { color: var(--muted); margin-top: 4px; }
 
+.hero-map.is-wide .map-stage { min-height: 280px; }
+.map-ok {
+  position: absolute;
+  top: 14px;
+  left: 18px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent);
+}
 .hero-count {
   position: absolute;
   left: 22px;

@@ -4,7 +4,7 @@
  */
 import type { LiveSnapshot, NodeInfo, ThemeSettings } from "./types";
 
-export const THEME_VERSION = "0.3.0";
+export const THEME_VERSION = "0.3.1";
 
 interface NebulaApi {
   version: string;

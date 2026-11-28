@@ -95,10 +95,12 @@ interface Props {
   ping: Record<string, PingSummary>;
   region: string;
   hubId?: string;
+  /** 没有需要关注的节点时，在地图左上角显示一个“全部正常”标记 */
+  allGood?: boolean;
   onRegion: (code: string) => void;
 }
 
-export function WorldMap({ nodes, live, online, ping, region, hubId, onRegion }: Props) {
+export function WorldMap({ nodes, live, online, ping, region, hubId, allGood, onRegion }: Props) {
   const [hover, setHover] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [ratio, setRatio] = useState(0.4);
@@ -151,7 +153,13 @@ export function WorldMap({ nodes, live, online, ping, region, hubId, onRegion }:
   const pct = (s: { x: number; y: number }) => ({ left: `${(s.x / W) * 100}%`, top: `${((s.y - vy) / vh) * 100}%` });
 
   return (
-    <div class="hero-map" data-nebula="map">
+    <div class={`hero-map ${allGood ? "is-wide" : ""}`} data-nebula="map">
+      {allGood && (
+        <div class="map-ok mono" role="status">
+          <i class="led ok" />
+          ALL CLEAR · 全部正常
+        </div>
+      )}
       {region && (
         <button class="map-filter" onClick={() => onRegion("")}>
           {regionName(region)} ✕

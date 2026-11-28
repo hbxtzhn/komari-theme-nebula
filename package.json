@@ -1,6 +1,6 @@
 {
   "name": "komari-theme-nebula",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Komari 监控主题：精简节点卡片 + 全球节点地图 + 数据总览",
   "type": "module",
