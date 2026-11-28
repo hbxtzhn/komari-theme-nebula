@@ -27,6 +27,29 @@ function toIds(v: unknown): number[] {
   return Array.isArray(arr) ? arr.map(Number).filter((x) => isFinite(x)) : [];
 }
 
+function toStrIds(v: unknown): string[] {
+  let arr: unknown = v;
+  if (typeof v === "string") {
+    try {
+      arr = JSON.parse(v);
+    } catch {
+      arr = [];
+    }
+  }
+  return Array.isArray(arr) ? arr.map(String).filter(Boolean) : [];
+}
+
+const RANGE_ALIAS: Record<string, ThemeSettings["detail_range"]> = {
+  realtime: "rt",
+  rt: "rt",
+  "4h": "h4",
+  h4: "h4",
+  "1d": "d1",
+  d1: "d1",
+  "7d": "d7",
+  d7: "d7",
+};
+
 function pick<T extends string>(v: unknown, allowed: readonly T[], d: T): T {
   return allowed.includes(v as T) ? (v as T) : d;
 }
@@ -39,6 +62,15 @@ export function normalizeSettings(raw: Partial<ThemeSettings> | null | undefined
     default_appearance: pick(r.default_appearance, ["system", "light", "dark"] as const, D.default_appearance),
     default_view: pick(r.default_view, ["grid", "list"] as const, D.default_view),
     flag_source: pick(r.flag_source, ["cdn", "emoji"] as const, D.flag_source),
+    logo_url: typeof r.logo_url === "string" ? r.logo_url.trim() : "",
+    pinned_nodes: toStrIds(r.pinned_nodes),
+    offline_last: toBool(r.offline_last, D.offline_last),
+    alert_usage: Math.min(100, toNum(r.alert_usage, D.alert_usage)),
+    alert_loss: Math.min(100, toNum(r.alert_loss, D.alert_loss)),
+    alert_expire_days: toNum(r.alert_expire_days, D.alert_expire_days),
+    detail_open: pick(r.detail_open, ["page", "modal"] as const, D.detail_open),
+    detail_range: RANGE_ALIAS[String(r.detail_range ?? "")] ?? D.detail_range,
+    detail_ping_tasks: toIds(r.detail_ping_tasks),
     show_overview: toBool(r.show_overview, D.show_overview),
     show_map: toBool(r.show_map, D.show_map),
     show_price: toBool(r.show_price, D.show_price),

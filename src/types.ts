@@ -1,4 +1,4 @@
-/** /api/nodes 返回的节点静态信息（访客视角） */
+/** /api/nodes 返回的节点静态信息（访客视角不含 IP 等字段） */
 export interface NodeInfo {
   uuid: string;
   name: string;
@@ -9,6 +9,8 @@ export interface NodeInfo {
   os?: string;
   kernel_version?: string;
   gpu_name?: string;
+  ipv4?: string;
+  ipv6?: string;
   region?: string;
   public_remark?: string;
   mem_total?: number;
@@ -59,11 +61,6 @@ export interface PingTask {
   name: string;
   interval?: number;
   type?: string;
-  loss?: number;
-  avg?: number;
-  min?: number;
-  max?: number;
-  latest?: number;
 }
 
 /** 卡片上使用的延迟摘要 */
@@ -75,18 +72,25 @@ export interface PingSummary {
   updatedAt: number;
 }
 
+/** 历史负载记录（官方 Record 结构，字段均可能缺失） */
 export interface LoadRecord {
   time: string;
   cpu?: number;
   ram?: number;
   ram_total?: number;
+  swap?: number;
+  swap_total?: number;
+  load?: number;
+  temp?: number;
   disk?: number;
   disk_total?: number;
   net_in?: number;
   net_out?: number;
-  load?: number;
-  connections?: number;
+  net_total_up?: number;
+  net_total_down?: number;
   process?: number;
+  connections?: number;
+  connections_udp?: number;
 }
 
 export interface PublicInfo {
@@ -97,15 +101,26 @@ export interface PublicInfo {
   [k: string]: unknown;
 }
 
+export type DetailRange = "rt" | "h4" | "d1" | "d7" | "custom";
+
 export interface ThemeSettings {
   accent: string;
   default_appearance: "system" | "light" | "dark";
   default_view: "grid" | "list";
   flag_source: "cdn" | "emoji";
+  logo_url: string;
   show_overview: boolean;
   show_map: boolean;
   show_price: boolean;
   show_ping: boolean;
+  pinned_nodes: string[];
+  offline_last: boolean;
+  alert_usage: number;
+  alert_loss: number;
+  alert_expire_days: number;
+  detail_open: "page" | "modal";
+  detail_range: Exclude<DetailRange, "custom">;
+  detail_ping_tasks: number[];
   base_currency: string;
   exchange_rates: string;
   ping_tasks: number[];
@@ -116,14 +131,23 @@ export interface ThemeSettings {
 }
 
 export const DEFAULT_SETTINGS: ThemeSettings = {
-  accent: "Blue",
-  default_appearance: "system",
+  accent: "Glacier",
+  default_appearance: "dark",
   default_view: "grid",
   flag_source: "cdn",
+  logo_url: "",
   show_overview: true,
   show_map: true,
   show_price: true,
   show_ping: true,
+  pinned_nodes: [],
+  offline_last: true,
+  alert_usage: 90,
+  alert_loss: 5,
+  alert_expire_days: 7,
+  detail_open: "page",
+  detail_range: "rt",
+  detail_ping_tasks: [],
   base_currency: "CNY",
   exchange_rates:
     "USD=7.10,EUR=7.70,GBP=9.00,HKD=0.91,JPY=0.047,TWD=0.22,SGD=5.30,CAD=5.10,AUD=4.60,KRW=0.0051,RUB=0.08",

@@ -1,47 +1,24 @@
 import type { LiveStatus, NodeInfo, PingSummary, ThemeSettings } from "../types";
-import { expiryText, priceKind, priceText, remainDays } from "../utils/billing";
-import { bytes, fixed, pct, speed, uptimeDays } from "../utils/format";
+import { cycleLabel, currencySymbol, priceKind, remainDays } from "../utils/billing";
+import { bytes, pct, uptimeDays } from "../utils/format";
+import { placeCode, regionCode } from "../utils/geo";
 import { trafficLimited, trafficUsed } from "../utils/traffic";
-import { Flag } from "./Flag";
 import { Icon } from "./Icon";
+import { Segments } from "./Overview";
 
+/** 用量色阶：ok / warn / bad，阈值和“需关注”一致 */
+export function levelOf(p: number, alertAt = 90): "ok" | "warn" | "bad" {
+  if (p >= alertAt) return "bad";
+  if (p >= 75) return "warn";
+  return "ok";
+}
+
+/** 旧组件（列表视图、详情页）沿用的进度条色阶 */
 export function barTone(p: number): string {
   if (p >= 90) return "danger";
   if (p >= 80) return "warn";
   if (p >= 60) return "info";
   return "ok";
-}
-
-function Metric({ label, value, sub, percent }: { label: string; value: string; sub: string; percent: number }) {
-  return (
-    <div class="metric">
-      <div class="metric-top">
-        <span>{label}</span>
-        <b>{value}</b>
-      </div>
-      <div class={`bar ${barTone(percent)}`}>
-        <span style={{ width: `${Math.max(percent, percent > 0 ? 2 : 0)}%` }} />
-      </div>
-      <div class="metric-sub" title={sub}>
-        {sub}
-      </div>
-    </div>
-  );
-}
-
-export function PingBars({ ping, mode, warn }: { ping?: PingSummary; mode: "latency" | "loss"; warn: number }) {
-  const bars = ping?.bars.length ? ping.bars : Array.from({ length: 24 }, () => ({ v: null, lost: false }));
-  return (
-    <div class="pbars">
-      {bars.map((b, i) => {
-        let cls = "none";
-        if (mode === "loss") cls = b.lost ? "danger" : b.v != null ? "ok" : "none";
-        else if (b.v != null) cls = b.v >= warn * 2 ? "danger" : b.v >= warn ? "warn" : "ok";
-        else if (b.lost) cls = "danger";
-        return <i key={i} class={cls} />;
-      })}
-    </div>
-  );
 }
 
 export function tagList(n: NodeInfo): string[] {
@@ -51,137 +28,119 @@ export function tagList(n: NodeInfo): string[] {
     .filter(Boolean);
 }
 
+const mbps = (v?: number) => ((v ?? 0) / 1024 / 1024).toFixed(2);
+
+/** 卡片右上的账单短文本：¥128/月 · 46d */
+function billShort(n: NodeInfo): { text: string; tone: "" | "warn" | "bad" } {
+  const k = priceKind(n);
+  const rd = remainDays(n);
+  const price = k === "free" ? "免费" : k === "unset" ? "" : `${currencySymbol(n.currency)}${n.price}/${cycleLabel(n.billing_cycle)}`;
+  if (rd != null && rd < 0) return { text: `${price ? price + " · " : ""}已过期 ${-rd}d`, tone: "bad" };
+  const tail = rd == null ? (k === "free" ? "长期" : "") : `${rd}d`;
+  return { text: [price, tail].filter(Boolean).join(" · ") || "未设置价格", tone: rd != null && rd <= 7 ? "warn" : "" };
+}
+
+function latencyPath(ping?: PingSummary): string {
+  const vals = (ping?.bars ?? []).map((b) => b.v).filter((v): v is number => v != null);
+  if (vals.length < 2) return "M0 16L100 16";
+  const mx = Math.max(...vals);
+  const mn = Math.min(...vals);
+  return vals.map((v, i) => `${i ? "L" : "M"}${((i / (vals.length - 1)) * 100).toFixed(1)} ${(16 - ((v - mn) / Math.max(1, mx - mn)) * 14).toFixed(1)}`).join("");
+}
+
 interface Props {
   node: NodeInfo;
   status?: LiveStatus;
   online: boolean;
   ping?: PingSummary;
   settings: ThemeSettings;
+  pinned: boolean;
+  fav: boolean;
   onOpen: (uuid: string) => void;
 }
 
-export function NodeCard({ node: n, status: s, online, ping, settings, onOpen }: Props) {
+export function NodeCard({ node: n, status: s, online, ping, settings, pinned, fav, onOpen }: Props) {
   const cpu = s?.cpu?.usage ?? 0;
-  const memUsed = s?.ram?.used ?? 0;
-  const memTotal = s?.ram?.total || n.mem_total || 0;
-  const diskUsed = s?.disk?.used ?? 0;
-  const diskTotal = s?.disk?.total || n.disk_total || 0;
+  const memP = pct(s?.ram?.used, s?.ram?.total || n.mem_total);
+  const diskP = pct(s?.disk?.used, s?.disk?.total || n.disk_total);
   const used = trafficUsed(n, s);
   const limited = trafficLimited(n);
-  const trafficPct = limited ? pct(used, n.traffic_limit) : 0;
-  const load = s?.load;
-  const price = priceText(n);
-  const remain = remainDays(n);
-  const expiring = remain != null && remain <= 7;
+  const trP = limited ? pct(used, n.traffic_limit) : 0;
+  const bill = billShort(n);
   const tags = tagList(n);
+  const lossHigh = ping != null && ping.bars.length > 0 && ping.loss >= settings.alert_loss;
+  const latHigh = ping?.latency != null && ping.latency >= settings.latency_warn;
+  const at = settings.alert_usage;
+
+  const meters: Array<{ label: string; p: number; val: string; title: string }> = [
+    { label: "CPU", p: cpu, val: `${cpu.toFixed(1)}%`, title: s?.load ? `负载 ${s.load.load1?.toFixed(2)} / ${s.load.load5?.toFixed(2)} / ${s.load.load15?.toFixed(2)}` : "" },
+    { label: "内存", p: memP, val: `${memP.toFixed(1)}%`, title: `${bytes(s?.ram?.used)} / ${bytes(s?.ram?.total || n.mem_total)}` },
+    { label: "硬盘", p: diskP, val: `${diskP.toFixed(1)}%`, title: `${bytes(s?.disk?.used)} / ${bytes(s?.disk?.total || n.disk_total)}` },
+    { label: "流量", p: trP, val: limited ? `${trP.toFixed(1)}%` : "∞", title: limited ? `${bytes(used)} / ${bytes(n.traffic_limit)}` : `${bytes(used)} / 不限` },
+  ];
 
   return (
     <article
-      class={`card node ${online ? "" : "is-offline"}`}
+      class={`ncard nb-card ${online ? "" : "is-offline"} ${pinned ? "is-pinned" : ""}`}
+      data-uuid={n.uuid}
+      data-status={online ? "online" : "offline"}
+      data-group={n.group || ""}
+      data-region={regionCode(n.region)}
       tabIndex={0}
       onClick={() => onOpen(n.uuid)}
       onKeyDown={(e) => e.key === "Enter" && onOpen(n.uuid)}
     >
-      <header class="node-head">
-        <i class={`status ${online ? "on" : "off"}`} />
+      <header class="ncard-head">
+        <i class={`led ${online ? "ok" : "bad"}`} />
         <h3 title={n.name}>{n.name}</h3>
-        {expiring && (
-          <span class={`expire-flag ${remain! < 0 ? "c-danger" : "c-warn"}`} title={remain! < 0 ? "已过期" : "即将到期"}>
-            <Icon name="alert" size={15} />
+        {(pinned || fav) && (
+          <span class={`star-mark ${pinned ? "pinned" : ""}`} title={pinned ? "置顶节点" : "已收藏"}>
+            <Icon name="star" size={13} />
           </span>
         )}
-        <Flag region={n.region} source={settings.flag_source} />
+        <span class="ncard-code">{placeCode(n.region, n.name)}</span>
       </header>
 
-      <div class="badges">
-        {online ? <span class="badge b-ok">在线 {uptimeDays(s?.uptime)} 天</span> : <span class="badge b-danger">离线</span>}
-        {settings.show_price && price && <span class={`badge ${priceKind(n) === "free" ? "b-accent" : ""}`}>{price}</span>}
-        {settings.show_price && expiring && (
-          <span class={`badge ${remain! < 0 ? "b-danger" : "b-warn"}`}>{remain! < 0 ? `过期 ${-remain!} 天` : `${remain} 天后到期`}</span>
-        )}
+      <div class="ncard-meta mono">
+        <span>{online ? `UP ${uptimeDays(s?.uptime)}d` : "DOWN"}</span>
+        {settings.show_price && <span class={`tone-${bill.tone}`}>{bill.text}</span>}
       </div>
 
-      <div class="node-body">
-        <div class="metrics">
-          <Metric
-            label="CPU"
-            value={`${fixed(cpu)}%`}
-            percent={cpu}
-            sub={load ? `${fixed(load.load1, 2)}, ${fixed(load.load5, 2)}, ${fixed(load.load15, 2)}` : `${n.cpu_cores ?? "-"} 核`}
-          />
-          <Metric label="内存" value={`${fixed(pct(memUsed, memTotal))}%`} percent={pct(memUsed, memTotal)} sub={`${bytes(memUsed)} / ${bytes(memTotal)}`} />
-          <Metric label="硬盘" value={`${fixed(pct(diskUsed, diskTotal))}%`} percent={pct(diskUsed, diskTotal)} sub={`${bytes(diskUsed)} / ${bytes(diskTotal)}`} />
-          <Metric
-            label="流量"
-            value={limited ? `${fixed(trafficPct)}%` : "∞"}
-            percent={trafficPct}
-            sub={limited ? `${bytes(used)} / ${bytes(n.traffic_limit)}` : `${bytes(used)} / ∞`}
-          />
+      <div class="ncard-body">
+        <div class="meters">
+          {meters.map((m) => (
+            <div class="meter" key={m.label} title={m.title}>
+              <span class="meter-k">{m.label}</span>
+              <Segments p={m.p} tone={levelOf(m.p, at)} />
+              <span class="meter-v mono">{m.val}</span>
+            </div>
+          ))}
         </div>
 
-        <div class="facts">
-          <div class="fact">
-            <span class="c-ok">
-              <Icon name="up" size={12} /> {speed(s?.network?.up)}
-            </span>
-            <span class="c-info">
-              <Icon name="down" size={12} /> {speed(s?.network?.down)}
+        <div class="ncard-foot">
+          <div class="mono net">
+            <span class="up">↑ {mbps(s?.network?.up)}</span>
+            <span class="down">
+              ↓ {mbps(s?.network?.down)} <em>MB/s</em>
             </span>
           </div>
-          <div class="fact">
-            <span>
-              <Icon name="up" size={12} /> {bytes(s?.network?.totalUp)}
-            </span>
-            <span>
-              <Icon name="down" size={12} /> {bytes(s?.network?.totalDown)}
-            </span>
-          </div>
-          {settings.show_price ? (
-            <div class="fact">
-              <span title="到期">
-                <Icon name="clock" size={12} /> {expiryText(n)}
-              </span>
-              <span title="价格">
-                <Icon name="tag" size={12} /> {price || "未设置"}
-              </span>
-            </div>
-          ) : (
-            <div class="fact">
-              <span title="TCP / UDP 连接">
-                <Icon name="arrows" size={12} /> {s?.connections?.tcp ?? 0} / {s?.connections?.udp ?? 0}
-              </span>
-              <span title="进程数">
-                <Icon name="cpu" size={12} /> {s?.process ?? 0}
-              </span>
+          {settings.show_ping && (
+            <div class="lat">
+              <div class="mono lat-top">
+                <span class={latHigh ? "tone-warn" : ""}>{ping?.latency != null ? `${Math.round(ping.latency)} ms` : "—"}</span>
+                <span class={lossHigh ? "tone-bad" : "dim"}>{ping?.bars.length ? `loss ${ping.loss.toFixed(1)}%` : ""}</span>
+              </div>
+              <svg viewBox="0 0 100 18" preserveAspectRatio="none" aria-hidden="true">
+                <path d={latencyPath(ping)} />
+              </svg>
             </div>
           )}
         </div>
 
-        {settings.show_ping && (
-          <div class="pings">
-            <div class="ping">
-              <div class="ping-top">
-                <span>延迟</span>
-                <b>{ping?.latency != null ? `${Math.round(ping.latency)} ms` : "-"}</b>
-              </div>
-              <PingBars ping={ping} mode="latency" warn={settings.latency_warn} />
-            </div>
-            <div class="ping">
-              <div class="ping-top">
-                <span>丢包</span>
-                <b class={ping && ping.loss >= 5 ? "c-danger" : ""}>{ping?.bars.length ? `${ping.loss.toFixed(1)}%` : "-"}</b>
-              </div>
-              <PingBars ping={ping} mode="loss" warn={settings.latency_warn} />
-            </div>
-          </div>
-        )}
-
         {tags.length > 0 && (
-          <div class="tags">
-            {tags.slice(0, 5).map((t) => (
-              <span class="tag" key={t}>
-                {t}
-              </span>
+          <div class="ncard-tags mono">
+            {tags.slice(0, 4).map((t) => (
+              <span key={t}>#{t}</span>
             ))}
           </div>
         )}

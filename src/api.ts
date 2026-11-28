@@ -1,4 +1,4 @@
-import type { LiveSnapshot, LoadRecord, NodeInfo, PingRecord, PingTask, PublicInfo } from "./types";
+import type { LiveSnapshot, LiveStatus, LoadRecord, NodeInfo, PingRecord, PingTask, PublicInfo } from "./types";
 
 export type ConnState = "connecting" | "live" | "offline";
 
@@ -9,6 +9,29 @@ export interface DataSource {
   subscribeLive(onData: (s: LiveSnapshot) => void, onState: (s: ConnState) => void): () => void;
   getPing(uuid: string, hours: number): Promise<{ records: PingRecord[]; tasks: PingTask[] }>;
   getLoad(uuid: string, hours: number): Promise<LoadRecord[]>;
+  /** 服务端内存中的最近上报，用于实时曲线的初始数据 */
+  getRecent(uuid: string): Promise<Array<LiveStatus & { time?: string }>>;
+  /** 自定义时间段：JSON-RPC common:getRecords 的 start / end */
+  getRange(uuid: string, start: Date, end: Date): Promise<{ load: LoadRecord[]; ping: PingRecord[]; tasks: PingTask[] }>;
+}
+
+async function rpc<T>(method: string, params: Record<string, unknown>): Promise<T> {
+  const res = await fetch("/api/rpc2", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }),
+  });
+  const body = await res.json();
+  if (body?.error) throw new Error(body.error.message || `${method} failed`);
+  return body?.result as T;
+}
+
+/** 兼容 {records: [...]} / [...] 两种返回 */
+function recordsOf<T>(d: unknown): T[] {
+  if (Array.isArray(d)) return d as T[];
+  const r = (d as { records?: unknown })?.records;
+  return Array.isArray(r) ? (r as T[]) : [];
 }
 
 async function getJSON<T>(path: string): Promise<T> {
@@ -99,7 +122,24 @@ export const httpSource: DataSource = {
     const d = await getJSON<{ records?: LoadRecord[] } | LoadRecord[]>(
       `/api/records/load?uuid=${encodeURIComponent(uuid)}&load_type=all&hours=${hours}`,
     );
-    const rec = Array.isArray(d) ? d : d?.records ?? [];
-    return rec;
+    return recordsOf<LoadRecord>(d);
+  },
+
+  async getRecent(uuid) {
+    const d = await getJSON<unknown>(`/api/recent/${encodeURIComponent(uuid)}`);
+    return recordsOf<LiveStatus & { time?: string }>(d);
+  },
+
+  async getRange(uuid, start, end) {
+    const base = { uuid, start: start.toISOString(), end: end.toISOString(), maxCount: 4000 };
+    const [load, ping] = await Promise.all([
+      rpc<unknown>("common:getRecords", { ...base, type: "load" }).catch(() => null),
+      rpc<{ tasks?: PingTask[] } | unknown>("common:getRecords", { ...base, type: "ping" }).catch(() => null),
+    ]);
+    return {
+      load: recordsOf<LoadRecord>(load),
+      ping: recordsOf<PingRecord>(ping),
+      tasks: ((ping as { tasks?: PingTask[] })?.tasks ?? []) as PingTask[],
+    };
   },
 };

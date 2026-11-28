@@ -1,6 +1,12 @@
 import { render } from "preact";
 import { App } from "./app";
 import { httpSource, type DataSource } from "./api";
+// 只打包拉丁字母与数字子集，中文用系统字体
+import "@fontsource/geist/latin-400.css";
+import "@fontsource/geist/latin-500.css";
+import "@fontsource/geist/latin-600.css";
+import "@fontsource/geist-mono/latin-400.css";
+import "@fontsource/geist-mono/latin-500.css";
 import "./styles.css";
 
 async function pickSource(): Promise<DataSource> {

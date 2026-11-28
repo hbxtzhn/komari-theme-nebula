@@ -9,7 +9,7 @@ const day = (d: number) => new Date(Date.now() + d * 86400000).toISOString();
 const NODES: NodeInfo[] = [
   { uuid: "hk-01", name: "香港 Edge 01", region: "🇭🇰", price: 128, billing_cycle: 30, currency: "¥", expired_at: day(46), group: "生产", tags: "主力;线路:BGP;用途:网站", mem_total: 8 * GB, disk_total: 160 * GB, traffic_limit: 2 * TB, traffic_limit_type: "sum", os: "Debian 12", cpu_name: "AMD EPYC 7763", cpu_cores: 4, virtualization: "kvm", arch: "x86_64" },
   { uuid: "tyo-core", name: "东京 Core", region: "🇯🇵", price: 9.9, billing_cycle: 30, currency: "$", expired_at: day(46), group: "生产", tags: "主力;线路:BGP", mem_total: 16 * GB, disk_total: 224 * GB, traffic_limit: 2 * TB, traffic_limit_type: "sum", os: "Ubuntu 24.04", cpu_name: "Intel Xeon Platinum 8358", cpu_cores: 8, virtualization: "kvm", arch: "x86_64" },
-  { uuid: "sg-data", name: "新加坡 Data", region: "🇸🇬", price: 88, billing_cycle: 30, currency: "¥", expired_at: day(12), group: "生产", tags: "存储;用途:备份", mem_total: 24 * GB, disk_total: 288 * GB, traffic_limit: 2 * TB, traffic_limit_type: "max", os: "Debian 12", cpu_name: "AMD EPYC 9654", cpu_cores: 8, virtualization: "kvm", arch: "x86_64" },
+  { uuid: "sg-data", name: "新加坡 Data", region: "🇸🇬", price: 88, billing_cycle: 30, currency: "¥", expired_at: day(5), group: "生产", tags: "存储;用途:备份", mem_total: 24 * GB, disk_total: 288 * GB, traffic_limit: 2 * TB, traffic_limit_type: "max", os: "Debian 12", cpu_name: "AMD EPYC 9654", cpu_cores: 8, virtualization: "kvm", arch: "x86_64" },
   { uuid: "lax-west", name: "洛杉矶 West", region: "🇺🇸", price: 24, billing_cycle: 30, currency: "$", expired_at: day(46), group: "生产", tags: "线路:CN2 GIA;用途:代理", mem_total: 8 * GB, disk_total: 352 * GB, traffic_limit: 2 * TB, traffic_limit_type: "sum", os: "AlmaLinux 9", cpu_name: "AMD Ryzen 9 7950X", cpu_cores: 4, virtualization: "kvm", arch: "x86_64" },
   { uuid: "fra-lab", name: "法兰克福 Lab", region: "🇩🇪", price: -1, billing_cycle: 0, currency: "€", expired_at: null, group: "实验", tags: "实验", mem_total: 16 * GB, disk_total: 128 * GB, traffic_limit: 0, os: "Debian 12", cpu_name: "Ampere Altra", cpu_cores: 4, virtualization: "kvm", arch: "aarch64" },
   { uuid: "tpe-home", name: "台北 HomeLab", region: "🇹🇼", price: 0, group: "家宽", tags: "家宽;NAS", mem_total: 24 * GB, disk_total: 4 * TB, traffic_limit: 0, os: "Proxmox VE 8", cpu_name: "Intel N100", cpu_cores: 4, virtualization: "lxc", arch: "x86_64" },
@@ -66,8 +66,76 @@ function tick(): Record<string, LiveStatus> {
   return out;
 }
 
+const TASKS = [
+  { id: 1, name: "上海电信", interval: 60 },
+  { id: 2, name: "广州联通", interval: 60 },
+  { id: 3, name: "北京移动", interval: 60 },
+];
+
+function mockPing(uuid: string, t0: number, t1: number) {
+  const s = sims[uuid];
+  const records: PingRecord[] = [];
+  if (OFFLINE.has(uuid) || !s) return { records, tasks: [] as typeof TASKS };
+  const n = Math.min(360, Math.max(30, Math.round((t1 - t0) / 60000)));
+  TASKS.forEach((task, k) => {
+    const base = s.base * (1 + k * 0.18);
+    let v = base;
+    for (let i = 0; i <= n; i++) {
+      v = Math.max(base * 0.8, v + (base - v) * 0.2 + (Math.random() - 0.5) * base * 0.1);
+      const spike = Math.random() < 0.03 ? base * (0.5 + Math.random()) : 0;
+      const lost = Math.random() < 0.02;
+      records.push({ task_id: task.id, time: new Date(t0 + ((t1 - t0) * i) / n).toISOString(), value: lost ? -1 : Math.round(v + spike) });
+    }
+  });
+  return { records, tasks: TASKS };
+}
+
+function mockLoad(uuid: string, t0: number, t1: number, points = 0): LoadRecord[] {
+  const n = NODES.find((x) => x.uuid === uuid);
+  const s = sims[uuid];
+  if (!n || !s || OFFLINE.has(uuid)) return [];
+  const pts = points || Math.min(360, Math.max(60, Math.round((t1 - t0) / 60000)));
+  const out: LoadRecord[] = [];
+  let cpu = s.cpu;
+  let ram = s.ram;
+  let up = s.up;
+  let down = s.down;
+  let tcp = 130;
+  let proc = 145;
+  for (let i = 0; i <= pts; i++) {
+    cpu = jitter(cpu + (s.cpu - cpu) * 0.1, 10, 1, 99);
+    ram = jitter(ram + (s.ram - ram) * 0.1, 0.02, 0.05, 0.97);
+    up = jitter(up, 8e5, 1e4, 2e7);
+    down = jitter(down, 3e6, 1e4, 6e7);
+    tcp = Math.max(10, Math.round(jitter(tcp + (130 - tcp) * 0.1, 12, 10, 500)));
+    proc = Math.max(50, Math.round(jitter(proc + (145 - proc) * 0.2, 4, 50, 400)));
+    out.push({
+      time: new Date(t0 + ((t1 - t0) * i) / pts).toISOString(),
+      cpu,
+      load: (cpu / 100) * (n.cpu_cores ?? 2) * 0.85,
+      ram: n.mem_total! * ram,
+      ram_total: n.mem_total,
+      swap: 0.1 * GB + Math.random() * 0.02 * GB,
+      swap_total: 2 * GB,
+      disk: n.disk_total! * s.disk * (0.995 + (0.005 * i) / pts),
+      disk_total: n.disk_total,
+      net_in: down,
+      net_out: up,
+      connections: tcp,
+      connections_udp: 12 + Math.round(Math.random() * 4),
+      process: proc,
+    });
+  }
+  return out;
+}
+
 export const mockSource: DataSource = {
-  getPublic: async () => ({ sitename: "Nebula Infrastructure", description: "演示数据", theme: "nebula", theme_settings: {} }),
+  getPublic: async () => ({
+    sitename: "Nebula Infrastructure",
+    description: "演示数据",
+    theme: "nebula",
+    theme_settings: { pinned_nodes: ["hk-01"] },
+  }),
   getNodes: async () => NODES,
   subscribeLive(onData, onState) {
     onState("live");
@@ -77,43 +145,29 @@ export const mockSource: DataSource = {
     return () => window.clearInterval(t);
   },
   async getPing(uuid, hours) {
-    const s = sims[uuid];
-    const now = Date.now();
-    const records: PingRecord[] = [];
-    if (OFFLINE.has(uuid)) return { records, tasks: [] };
-    const n = Math.round(hours * 60);
-    for (let i = n; i >= 0; i--) {
-      const lost = Math.random() < 0.04;
-      records.push({ task_id: 1, time: new Date(now - i * 60000).toISOString(), value: lost ? -1 : Math.round(s.base + Math.random() * s.base * 0.15) });
-    }
-    return { records, tasks: [{ id: 1, name: "电信", interval: 60 }] };
+    return mockPing(uuid, Date.now() - hours * 3600000, Date.now());
   },
   async getLoad(uuid, hours) {
-    const n = NODES.find((x) => x.uuid === uuid)!;
-    const s = sims[uuid];
-    const out: LoadRecord[] = [];
+    return mockLoad(uuid, Date.now() - hours * 3600000, Date.now());
+  },
+  async getRecent(uuid) {
+    if (OFFLINE.has(uuid)) return [];
     const now = Date.now();
-    const pts = Math.min(240, hours * 60);
-    let cpu = s.cpu;
-    let ram = s.ram;
-    let up = s.up;
-    let down = s.down;
-    for (let i = pts; i >= 0; i--) {
-      cpu = jitter(cpu, 10, 1, 99);
-      ram = jitter(ram, 0.02, 0.05, 0.97);
-      up = jitter(up, 8e5, 1e4, 2e7);
-      down = jitter(down, 3e6, 1e4, 6e7);
-      out.push({
-        time: new Date(now - (i * hours * 3600000) / pts).toISOString(),
-        cpu,
-        ram: n.mem_total! * ram,
-        ram_total: n.mem_total,
-        disk: n.disk_total! * s.disk,
-        disk_total: n.disk_total,
-        net_in: down,
-        net_out: up,
-      });
-    }
-    return out;
+    return mockLoad(uuid, now - 60000, now, 30).map((r) => ({
+      time: r.time,
+      updated_at: r.time,
+      cpu: { usage: r.cpu },
+      ram: { used: r.ram, total: r.ram_total },
+      swap: { used: r.swap, total: r.swap_total },
+      load: { load1: r.load },
+      disk: { used: r.disk, total: r.disk_total },
+      network: { up: r.net_out, down: r.net_in },
+      connections: { tcp: r.connections, udp: r.connections_udp },
+      process: r.process,
+    }));
+  },
+  async getRange(uuid, start, end) {
+    const p = mockPing(uuid, start.getTime(), end.getTime());
+    return { load: mockLoad(uuid, start.getTime(), end.getTime()), ping: p.records, tasks: p.tasks };
   },
 };

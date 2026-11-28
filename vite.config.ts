@@ -7,7 +7,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ".", "");
   const target = env.VITE_API_TARGET;
   return {
-    base: "./",
+    // 绝对路径：详情页使用 /instance/<uuid> 多级路由，相对路径会解析错
+    base: "/",
     plugins: [preact()],
     build: {
       outDir: "dist",

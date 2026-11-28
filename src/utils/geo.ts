@@ -177,3 +177,46 @@ export function nodeLonLat(region: string | undefined, name: string): [number, n
   const p = PLACES[code];
   return p ? [p[0], p[1]] : null;
 }
+
+/** 地图标签用的三字城市代码：优先按节点名里的城市识别，否则按国家/地区 */
+const CITY_CODES: Array<[RegExp, string]> = [
+  [/洛杉矶|los ?angeles|\bLAX?\b/i, "LAX"],
+  [/圣何塞|san ?jose|\bSJC\b/i, "SJC"],
+  [/硅谷|silicon|旧金山|san ?francisco|\bSFO\b/i, "SFO"],
+  [/西雅图|seattle|\bSEA\b/i, "SEA"],
+  [/达拉斯|dallas|\bDFW\b/i, "DFW"],
+  [/芝加哥|chicago|\bORD\b/i, "ORD"],
+  [/纽约|new ?york|\bNYC?\b|新泽西|new ?jersey/i, "NYC"],
+  [/阿什本|ashburn|弗吉尼亚|virginia|\bIAD\b/i, "IAD"],
+  [/迈阿密|miami/i, "MIA"],
+  [/大阪|osaka/i, "OSA"],
+  [/东京|tokyo/i, "TYO"],
+  [/首尔|seoul/i, "SEL"],
+  [/春川|chuncheon/i, "CHC"],
+  [/上海|shanghai/i, "SHA"],
+  [/北京|beijing/i, "PEK"],
+  [/广州|guangzhou/i, "CAN"],
+  [/深圳|shenzhen/i, "SZX"],
+  [/杭州|hangzhou/i, "HGH"],
+  [/成都|chengdu/i, "CTU"],
+  [/法兰克福|frankfurt/i, "FRA"],
+  [/阿姆斯特丹|amsterdam/i, "AMS"],
+  [/伦敦|london/i, "LON"],
+  [/巴黎|paris/i, "PAR"],
+  [/多伦多|toronto/i, "YYZ"],
+  [/温哥华|vancouver/i, "YVR"],
+  [/悉尼|sydney/i, "SYD"],
+];
+
+const COUNTRY_CODES: Record<string, string> = {
+  HK: "HKG", MO: "MFM", TW: "TPE", CN: "CHN", JP: "TYO", KR: "SEL", SG: "SIN", MY: "KUL", TH: "BKK", VN: "SGN",
+  PH: "MNL", ID: "JKT", IN: "BOM", AE: "DXB", TR: "IST", RU: "MOW", DE: "FRA", NL: "AMS", GB: "LON", FR: "PAR",
+  CH: "ZRH", SE: "STO", FI: "HEL", PL: "WAW", IT: "MIL", ES: "MAD", US: "USA", CA: "YYZ", BR: "SAO", AU: "SYD",
+  ZA: "JNB",
+};
+
+export function placeCode(region: string | undefined, name: string): string {
+  for (const [re, code] of CITY_CODES) if (re.test(name)) return code;
+  const c = regionCode(region);
+  return COUNTRY_CODES[c] ?? (c || "—");
+}

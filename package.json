@@ -1,6 +1,6 @@
 {
   "name": "komari-theme-nebula",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Komari 监控主题：精简节点卡片 + 全球节点地图 + 数据总览",
   "type": "module",
@@ -14,6 +14,8 @@
   "author": "HBxtzhn",
   "license": "MIT",
   "dependencies": {
+    "@fontsource/geist": "^5.3.0",
+    "@fontsource/geist-mono": "^5.3.0",
     "preact": "^10.29.8"
   },
   "devDependencies": {

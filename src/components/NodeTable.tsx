@@ -53,7 +53,7 @@ export function NodeTable({ nodes, live, online, ping, settings, onOpen }: Props
             const pg = ping[n.uuid];
             const rd = remainDays(n);
             return (
-              <tr key={n.uuid} class={on ? "" : "is-offline"} onClick={() => onOpen(n.uuid)}>
+              <tr key={n.uuid} class={`nb-row ${on ? "" : "is-offline"}`} data-uuid={n.uuid} data-status={on ? "online" : "offline"} data-group={n.group || ""} onClick={() => onOpen(n.uuid)}>
                 <td>
                   <div class="tname">
                     <i class={`status ${on ? "on" : "off"}`} />

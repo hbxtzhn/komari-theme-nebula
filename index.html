@@ -3,17 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Komari Monitor</title>
     <meta name="description" content="A simple server monitor tool." />
     <script>
-      // 在首帧前应用明暗模式，避免闪烁（与官方主题共用 localStorage.appearance）
+      // 在首帧前应用明暗模式，避免闪烁（与官方主题共用 localStorage.appearance）。
+      // 访客没选过时按主题默认的深色处理。
       (function () {
+        var dark = true;
         try {
           var a = localStorage.getItem("appearance");
-          var dark = a === "dark" || ((!a || a === "system") && matchMedia("(prefers-color-scheme: dark)").matches);
-          if (dark) document.documentElement.setAttribute("data-theme", "dark");
+          if (a === "light") dark = false;
+          else if (a === "system") dark = matchMedia("(prefers-color-scheme: dark)").matches;
         } catch (e) {}
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
       })();
     </script>
   </head>
